@@ -122,7 +122,7 @@ export class FileStore {
 
     if (cached && freshness !== "force") {
       const last = this.checkedAt.get(key) ?? idx?.checkedAt ?? 0;
-      const needCheck = freshness === "check" || Date.now() - last > this.ttl;
+      const needCheck = freshness === "check" || this.ttl <= 0 || Date.now() - last > this.ttl;
       if (!needCheck) return cached;
       try {
         const meta = await this.meta(key);

@@ -1,0 +1,13 @@
+export { FigmaDesign, type FigmaDesignOptions } from "./design.js";
+export { createServer, SERVER_INSTRUCTIONS } from "./mcp/server.js";
+export { FigmaApi, FigmaApiError, FigmaRateLimitError } from "./client/figma-api.js";
+export { FileStore, LoadedFile, parseFigmaRef, normalizeNodeId, type Freshness } from "./client/file-store.js";
+export { UsageLedger, TierLimiter, tierForPath, rateLimitConfigFromEnv, type RateLimitConfig, type Tier } from "./client/rate-limit.js";
+export { nodeToCss, paintToCss, fillsToBackground, typeStyleToCss, cssToString } from "./transform/css.js";
+export { nodeToSvg, absoluteTransform } from "./transform/svg.js";
+export { textRuns, textToHtml } from "./transform/text.js";
+export { simplifyNode, rawNode } from "./transform/simplify.js";
+export { generateCode } from "./transform/codegen.js";
+export { resolveStyles, collectBoundVariables, collectColors, collectFonts, variablesToTokens, tokensToCss } from "./transform/tokens.js";
+export { prototypeFlows, collectInteractions, componentStates, componentsSummary, pseudoFor } from "./transform/interactions.js";
+export { springToCss, easingToCss } from "./transform/util.js";

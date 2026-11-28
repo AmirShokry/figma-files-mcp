@@ -1,0 +1,8 @@
+node_modules
+dist
+.figma-cache
+*.log
+.env
+command.md
+test/fixtures/visual-report*/
+test/fixtures/*-renders/

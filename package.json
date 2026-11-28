@@ -1,0 +1,60 @@
+{
+  "name": "figma-files-mcp",
+  "version": "1.0.0",
+  "description": "Read-only local MCP server + library that exposes Figma designs (nodes, CSS, styles, tokens, SVG, images, prototype flows, component states) to AI agents via the Figma REST API, with rate-limit-aware caching.",
+  "keywords": [
+    "figma",
+    "mcp",
+    "model-context-protocol",
+    "design-tokens",
+    "css",
+    "svg",
+    "copilot",
+    "claude",
+    "cursor",
+    "figma-api"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AmirShokry/figma-files-mcp.git"
+  },
+  "homepage": "https://github.com/AmirShokry/figma-files-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/AmirShokry/figma-files-mcp/issues"
+  },
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/cli.js",
+    "test": "node --test test/unit.test.mjs",
+    "test:e2e": "node test/mcp-e2e.mjs",
+    "test:visual": "node test/visual/compare.mjs test/fixtures/ui2-nodes.json test/fixtures/ui2-renders",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "puppeteer-core": "^25.19.0",
+    "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "figma-files-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "AGENTS.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  }
+}

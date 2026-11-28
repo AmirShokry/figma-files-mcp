@@ -26,6 +26,49 @@ What an agent gets:
 | Comments, Dev Mode links | `figma_get_comments`, `figma_get_dev_resources` | 1× Tier 2 per version |
 | Quota usage + cache status | `figma_rate_limit_status` | free |
 
+## Quick start (VS Code + GitHub Copilot, about 2 minutes)
+
+You need [Node.js](https://nodejs.org) 20 or newer. Nothing to install: VS Code downloads the server with `npx` the first time it starts.
+
+**1. Get a Figma access token** (works with a free View seat)
+
+1. Open [figma.com](https://www.figma.com) → click your **avatar / name** (top-left) → **Settings** → **Security** tab.
+2. Under **Personal access tokens**, click **Generate new token**.
+3. Name it (e.g. `vscode-mcp`), pick an expiration, and under **Scopes** set **File content → Read-only**.
+   Optionally add **Comments → Read** and **Dev resources → Read**.
+4. Click **Generate token** and **copy it now**. Figma shows it only once. It starts with `figd_`.
+
+**2. Add the server to VS Code**
+
+1. Press **Ctrl + Shift + P** (macOS: **Cmd + Shift + P**) and run **`MCP: Open User Configuration`**
+   (all your projects), or **`MCP: Open Workspace Folder Configuration`** (this project only, saved as `.vscode/mcp.json`).
+2. Paste this, replacing `figd_your_token_here` with your token:
+
+   ```json
+   {
+     "servers": {
+       "figma": {
+         "type": "stdio",
+         "command": "npx",
+         "args": ["-y", "figma-files-mcp"],
+         "env": { "FIGMA_TOKEN": "figd_your_token_here" }
+       }
+     }
+   }
+   ```
+
+   If the file already has a `"servers"` block, add just the `"figma": { … }` entry inside it.
+3. Save. Click **Start** above `"figma"` in the file, or run **`MCP: List Servers`** → **figma** → **Start Server**.
+
+**3. Use it**
+
+
+> **Keep the token private.** If you used the workspace configuration, add `.vscode/mcp.json` to `.gitignore`.
+> Alternatively, keep the token out of the file entirely: let VS Code prompt for it
+> (`"env": { "FIGMA_TOKEN": "${input:figma-token}" }`, see [Setup](#setup-2-steps)), or run `npx -y figma-files-mcp login` once and drop the `env` line.
+
+Other editors (Cursor, Claude Code, Claude Desktop, Windsurf) are covered in [Setup](#setup-2-steps).
+
 ## Why it's built this way: Figma's rate limits
 
 Since Nov 2025 Figma meters REST calls per token owner and plan.
@@ -134,23 +177,25 @@ Lower-level pieces are exported too: `nodeToCss`, `nodeToSvg`, `generateCode`, `
 
 ## Fidelity: how it was verified
 
-`test/visual/compare.mjs` renders nodes three ways and diffs them pixel by pixel:
-Figma's own renderer (`/v1/images`, saved as fixtures with one Tier 1 call), this server's local SVG, and this server's
-generated HTML/CSS in headless Chrome. Results on Figma's public "UI2" design system file (26,692 nodes; vectors,
-boolean ops, masks, tiled images, gradients, blend modes, shadows, mixed-style text):
+The data itself is exact: tools return Figma's own values (and `figma_get_node format: "raw"` returns the untouched
+JSON). What is measured here is the *translation* of that data into SVG and HTML/CSS.
 
-| | mean mismatch (% of content pixels, 2×) | pixel-exact nodes |
-|---|---|---|
-| local SVG | **1.43 %** | 9 / 20 (all icons) |
-| generated HTML/CSS | **1.55 %** | 9 / 20 |
+`test/visual/compare.mjs` renders nodes three ways and diffs them pixel by pixel at 2×: Figma's own renderer
+(`/v1/images`), this server's local SVG, and its generated HTML/CSS in headless Chrome. Text areas are reported
+separately: glyph rasterisation differs between any browser and Figma (different font engines and font builds),
+so text can match in every value but never in every antialiased pixel. Everything else (geometry, layout, colors,
+gradients, strokes, masks, effects) should be exact.
 
-On a modern auto-layout file (Pomo prototype: 846 auto-layout frames, variants, prototype flows), full 1512×982
-screens come out at **0.2–0.4 %** as generated HTML/CSS (mean 3.75 % over 14 nodes, 1.91 % for SVG); buttons are
-pixel-exact.
+| file | output | mismatch outside text (mean) | nodes at 0 px |
+|---|---|---|---|
+| Pomo prototype (846 auto-layout frames, variants, flows) | local SVG | **0.001 %** (≤ 5 px per node) | 11 / 14 |
+| | HTML/CSS | **0.45 %** | 7 / 14 |
+| Figma "UI2" design system (vectors, booleans, masks, tiled images, blend modes) | local SVG | **0.24 %** | 15 / 20 |
+| | HTML/CSS | **0.17 %** | 16 / 20 |
 
-The remaining mismatch is text antialiasing: Figma ships its own Inter build, and the browser used Google Fonts' Inter.
-Shapes, positions, colors, gradients, shadows, masks and blend modes line up. Open `test/fixtures/visual-report/report.html`
-for side-by-side images and diffs.
+Full 1512×982 screens: 0 px outside text as SVG, 0.012 % as HTML. The remaining HTML differences come from
+hug-sized boxes around text: when the browser's font renders a word 1–2 px wider than Figma's, the box grows by the
+same amount. Open `test/fixtures/visual-report*/report.html` after a run for side-by-side images and diffs.
 
 Run the suites:
 
@@ -191,7 +236,13 @@ The workflow refuses tags that aren't on `master` or don't match `package.json`,
 publishes with provenance, and creates a GitHub Release with generated notes. CI (`ci.yml`) runs the build and
 tests on Linux and Windows for Node 20/22/24 on every push and pull request.
 
-npm authentication uses **Trusted Publishing** (no stored token): on npmjs.com → package **figma-files-mcp** →
-Settings → Trusted Publisher → GitHub Actions, set owner `AmirShokry`, repository `figma-files-mcp`,
-workflow `release.yml`, environment `npm`. Alternatively add a repository secret `NPM_TOKEN` (granular access
-token with publish rights and "bypass 2FA").
+npm authentication uses **Trusted Publishing** (OIDC, no stored token). It is a one-time setup by the package owner,
+either from the CLI (npm ≥ 11.10; it asks you to approve in the browser):
+
+```bash
+npx -y npm@latest trust github figma-files-mcp --file release.yml --repo AmirShokry/figma-files-mcp --env npm --allow-publish --yes
+```
+
+or on npmjs.com → package **figma-files-mcp** → **Settings** → **Trusted Publisher** → **GitHub Actions**: owner
+`AmirShokry`, repository `figma-files-mcp`, workflow `release.yml`, environment `npm`.
+npm is phasing out "bypass 2FA" tokens for publishing, so prefer Trusted Publishing over an `NPM_TOKEN` secret.

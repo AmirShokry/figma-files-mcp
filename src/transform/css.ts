@@ -150,19 +150,36 @@ function strokesToCss(n: any, w: number, h: number, ctx: CssContext, notes: stri
   const gradient = top.type !== "SOLID" ? paintToCss(top, w, h, ctx, notes) : null;
   const align = n.strokeAlign ?? "INSIDE";
 
+  // Figma INSIDE strokes are painted over the box and take NO layout space (unless "include stroke in layout"
+  // is on). CSS borders do take space, so they shift children and grow hug-sized boxes. Use layout-neutral
+  // equivalents: outline with negative offset (follows border-radius), or inset shadows for per-side weights.
+  const layoutStroke = !!n.strokesIncludedInLayout;
   if (align === "INSIDE" || isw) {
-    if (isw) {
-      for (const side of ["top", "right", "bottom", "left"] as const) {
-        const v = isw[side] ?? 0;
-        if (v > 0) out[`border-${side}`] = `${px(v)} ${style} ${color ?? "currentColor"}`;
-      }
-      if (align !== "INSIDE") notes.push(`per-side stroke weights with strokeAlign ${align}; emitted as borders (inside)`);
+    if (gradient || layoutStroke) {
+      if (isw) {
+        for (const side of ["top", "right", "bottom", "left"] as const) {
+          const v = isw[side] ?? 0;
+          if (v > 0) out[`border-${side}`] = `${px(v)} ${style} ${color ?? "transparent"}`;
+        }
+      } else out.border = `${px(weight)} ${style} ${color ?? "transparent"}`;
+      if (gradient) { out["border-image"] = `${gradient} 1`; notes.push("gradient stroke via border-image (border-radius is ignored by border-image in CSS)"); }
+      out["box-sizing"] = "border-box";
+      if (gradient && !layoutStroke) notes.push("gradient inside stroke emitted as a border, which takes layout space (Figma's doesn't): children shift by the stroke width");
+    } else if (isw) {
+      const c = color ?? "currentColor";
+      const sh: string[] = [];
+      if (isw.top) sh.push(`inset 0 ${px(isw.top)} 0 0 ${c}`);
+      if (isw.right) sh.push(`inset ${px(-isw.right)} 0 0 0 ${c}`);
+      if (isw.bottom) sh.push(`inset 0 ${px(-isw.bottom)} 0 0 ${c}`);
+      if (isw.left) sh.push(`inset ${px(isw.left)} 0 0 0 ${c}`);
+      out["--stroke-shadows"] = sh.join(", ");
+      if (dashed) notes.push("dashed per-side strokes can't be inset shadows; drawn solid");
+      if (align !== "INSIDE") notes.push(`per-side stroke weights with strokeAlign ${align}; emitted as inside strokes`);
     } else {
-      out.border = `${px(weight)} ${style} ${color ?? "transparent"}`;
+      // outline paints ABOVE children, like Figma strokes (an inset shadow would paint below them)
+      out.outline = `${px(weight)} ${style} ${color ?? "transparent"}`;
+      out["outline-offset"] = px(-weight);
     }
-    if (gradient) { out["border-image"] = `${gradient} 1`; notes.push("gradient stroke via border-image (border-radius is ignored by border-image in CSS)"); }
-    out["box-sizing"] = "border-box";
-    if (!n.strokesIncludedInLayout && isAutoLayout(n)) notes.push("Figma inside strokes don't take layout space; CSS borders do (box-sizing: border-box keeps the outer size exact)");
   } else {
     out.outline = `${px(weight)} ${style} ${color ?? "transparent"}`;
     out["outline-offset"] = align === "CENTER" ? px(-weight / 2) : "0";
@@ -433,6 +450,11 @@ export function nodeToCss(n: any, parent: any | null, ctx: CssContext = {}): Css
     } else if (n.cornerRadius) css["border-radius"] = px(n.cornerRadius);
     if (n.cornerSmoothing) notes.push(`corner smoothing ${round(n.cornerSmoothing * 100)}% (iOS-style squircle); CSS border-radius is circular. Use SVG mask or 'corner-shape: superellipse()' where supported`);
     Object.assign(css, effectsToCss(n, notes, "box"));
+    if (css["--stroke-shadows"]) {
+      // stroke drawn on top of any effect shadows (first in the list paints on top)
+      css["box-shadow"] = [css["--stroke-shadows"], css["box-shadow"]].filter(Boolean).join(", ");
+      delete css["--stroke-shadows"];
+    }
     if (n.clipsContent) css.overflow = "hidden";
     if (n.overflowDirection && n.overflowDirection !== "NONE") {
       const o = n.overflowDirection;

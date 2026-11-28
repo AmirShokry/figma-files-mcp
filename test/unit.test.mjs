@@ -94,7 +94,16 @@ test("auto layout -> flexbox, gradient, shadow, backdrop blur, border", () => {
   assert.equal(css.background, "linear-gradient(180deg, #FFFFFF 0%, #000000 100%)");
   assert.equal(css["box-shadow"], "0 4px 12px 2px rgba(0, 0, 0, 0.25)");
   assert.equal(css["backdrop-filter"], "blur(10px)");
-  assert.equal(css.border, "1px solid rgba(0, 0, 0, 0.1)");
+  // inside stroke takes no layout space in Figma -> layout-neutral outline, not a border
+  assert.equal(css.border, undefined);
+  assert.equal(css.outline, "1px solid rgba(0, 0, 0, 0.1)");
+  assert.equal(css["outline-offset"], "-1px");
+  // "include stroke in layout" -> a real border
+  const inLayout = nodeToCss({ ...f.node("2:1"), strokesIncludedInLayout: true }, null).css;
+  assert.equal(inLayout.border, "1px solid rgba(0, 0, 0, 0.1)");
+  // per-side weights -> inset shadows merged with effect shadows
+  const sides = nodeToCss({ ...f.node("2:1"), individualStrokeWeights: { top: 0, right: 0, bottom: 2, left: 0 } }, null).css;
+  assert.equal(sides["box-shadow"], "inset 0 -2px 0 0 rgba(0, 0, 0, 0.1), 0 4px 12px 2px rgba(0, 0, 0, 0.25)");
   assert.equal(css.overflow, "hidden");
 });
 

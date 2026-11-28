@@ -165,8 +165,28 @@ function renderNode(ctx: Ctx, n: any, toRoot: Matrix, depth: number): string {
     if ((!fg || !fg.length) && visiblePaints(n.fills).length && !["GROUP", "BOOLEAN_OPERATION"].includes(n.type)) fg = [{ path: rectPath(n, w, h), windingRule: "NONZERO" }];
     inner += geometryPaths(ctx, n, fg, n.fills, w, h);
     if (n.type !== "BOOLEAN_OPERATION") inner += renderChildren(ctx, n, depth);
-    // strokes on top of children for frames, as Figma does
-    inner += geometryPaths(ctx, n, n.strokeGeometry, n.strokes, w, h);
+    // strokes on top of children for frames, as Figma does.
+    // For closed shapes the REST strokeGeometry of INSIDE/OUTSIDE strokes is a ring centred on the edge
+    // (2x the weight); Figma clips it to the fill shape (INSIDE) or cuts the fill shape out (OUTSIDE).
+    let strokeSvg = geometryPaths(ctx, n, n.strokeGeometry, n.strokes, w, h);
+    const align = n.strokeAlign ?? "INSIDE";
+    const shape = (n.fillGeometry?.length ? n.fillGeometry : (!["VECTOR", "LINE", "BOOLEAN_OPERATION", "GROUP"].includes(n.type) ? [{ path: rectPath(n, w, h), windingRule: "NONZERO" }] : null)) as any[] | null;
+    // Verified against Figma renders: INSIDE needs the clip (2px chip ring). OUTSIDE is drawn as-is: masking
+    // out the fill made thin outside strokes measurably lighter than Figma's own render.
+    if (strokeSvg && shape && align === "INSIDE" && n.type !== "LINE") {
+      const shapePaths = shape.map((g: any) => `<path d="${g.path}"${g.windingRule === "EVENODD" ? ` fill-rule="evenodd" clip-rule="evenodd"` : ""}/>`).join("");
+      if (align === "INSIDE") {
+        // a soft <mask> (not a hard clipPath) keeps the antialiased edge like Figma's renderer
+        const cid = ctx.uid("sclip");
+        ctx.defs.push(`<mask id="${cid}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><g fill="white">${shapePaths}</g></mask>`);
+        strokeSvg = `<g mask="url(#${cid})">${strokeSvg}</g>`;
+      } else {
+        const mid = ctx.uid("smask");
+        ctx.defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="white"/><g fill="black">${shapePaths}</g></mask>`);
+        strokeSvg = `<g mask="url(#${mid})">${strokeSvg}</g>`;
+      }
+    }
+    inner += strokeSvg;
     if (!n.strokeGeometry?.length && visiblePaints(n.strokes).length && (n.strokeWeight ?? 0) > 0) ctx.notes.add(`node "${n.name}" has strokes but no strokeGeometry; stroke omitted`);
   }
   if (!inner) return "";

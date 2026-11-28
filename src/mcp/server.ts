@@ -133,7 +133,7 @@ export function createServer(design: FigmaDesign) {
   server.registerTool("figma_get_svg", {
     title: "Get SVG (local)",
     description: "FREE (local, no Tier 1 cost). SVG for an icon/vector/frame, rebuilt from Figma's own vector geometry (fillGeometry/strokeGeometry, so it matches Figma's outlines and stroke alignment), with gradients, masks, clipping, opacity, blend modes, drop/inner shadows and blur. Text becomes <text> elements. When pixel-exact text outlines are needed, use figma_export_images format=svg (Tier 1).",
-    inputSchema: { file: fileArg, nodeId: nodeArg, saveTo: z.string().optional().describe("Optional file path to write the .svg"), includeIds: z.boolean().optional() }, annotations: ro,
+    inputSchema: { file: fileArg, nodeId: nodeArg, saveTo: z.string().optional().describe("Optional file path to write the .svg"), includeIds: z.boolean().optional(), bounds: z.enum(["render", "node"]).optional().describe("render (default): viewBox covers shadows and outside strokes. node: viewBox = the layer box with overflow visible, best for embedding in a layout at the layer position") }, annotations: ro,
   }, wrap(async (a: any) => design.svgLocal(a.file, need(a.file, a.nodeId), a)));
 
   server.registerTool("figma_get_styles", {

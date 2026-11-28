@@ -167,9 +167,9 @@ export class FigmaDesign {
     return { version: f.version, total, returned: out.length, note: out.length < total ? "size budget reached; call again on a child node, or set includeCss=false" : undefined, texts: out };
   }
 
-  async svgLocal(ref: string, nodeId: string, opts: { saveTo?: string; includeIds?: boolean } = {}) {
+  async svgLocal(ref: string, nodeId: string, opts: { saveTo?: string; includeIds?: boolean; bounds?: "render" | "node" } = {}) {
     const f = await this.file(ref);
-    const r = nodeToSvg(f, normalizeNodeId(nodeId), { ...(await this.assetCtx(f)), includeIds: opts.includeIds });
+    const r = nodeToSvg(f, normalizeNodeId(nodeId), { ...(await this.assetCtx(f)), includeIds: opts.includeIds, bounds: opts.bounds });
     let savedTo: string | undefined;
     if (opts.saveTo) { savedTo = path.resolve(opts.saveTo); await fs.mkdir(path.dirname(savedTo), { recursive: true }); await fs.writeFile(savedTo, r.svg); }
     return { ...r, savedTo };

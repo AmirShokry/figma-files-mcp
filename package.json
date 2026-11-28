@@ -1,6 +1,6 @@
 {
   "name": "figma-files-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Read-only local MCP server + library that exposes Figma designs (nodes, CSS, styles, tokens, SVG, images, prototype flows, component states) to AI agents via the Figma REST API, with rate-limit-aware caching.",
   "keywords": [
     "figma",
